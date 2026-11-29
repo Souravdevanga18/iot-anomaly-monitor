@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IoT Anomaly Monitor</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#667085;--bd:#e3e6ea;--ac:#2563eb;--bad:#dc2626;--ok:#16a34a}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#171c23;--tx:#e8ebef;--mu:#9aa4b2;--bd:#262d36;--ac:#60a5fa;--bad:#f87171;--ok:#4ade80}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--bd);background:var(--card)}
+h1{font-size:17px;margin:0 auto 0 0}main{max-width:1100px;margin:0 auto;padding:18px;display:grid;gap:14px}
+input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--bd);border-radius:7px;background:var(--card);color:var(--tx)}
+button{cursor:pointer;background:var(--ac);color:#fff;border-color:var(--ac)}button.sec{background:var(--card);color:var(--tx);border-color:var(--bd)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;overflow-x:auto}
+.k{color:var(--mu);font-size:12px}.v{font-size:26px;font-weight:600}.bad{color:var(--bad)}.ok{color:var(--ok)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mu);font-weight:500}
+canvas{width:100%;height:240px;display:block}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+#msg{color:var(--mu);font-size:13px}.tag{padding:2px 8px;border-radius:99px;font-size:12px;background:var(--bad);color:#fff}
+</style></head><body>
+<header><h1>IoT Sensor Monitoring &amp; Anomaly Detection</h1>
+<input id="key" type="password" placeholder="API key" size="18">
+<button id="seed" title="Insert simulated data, train the model, inject faults">Load demo data</button>
+<button id="train" class="sec">Train model</button><span id="model" class="k"></span></header>
+<main>
+<div id="msg">Enter your API key (the value of IOT_API_KEY; default is dev-key-change-me) to load data.</div>
+<div class="cards">
+<div class="card"><div class="k">Total readings</div><div class="v" id="c1">-</div></div>
+<div class="card"><div class="k">Anomalies flagged</div><div class="v bad" id="c2">-</div></div>
+<div class="card"><div class="k">Anomaly rate</div><div class="v" id="c3">-</div></div>
+<div class="card"><div class="k">Devices</div><div class="v" id="c4">-</div></div></div>
+<div class="card"><div class="row"><b>Live readings</b>
+<select id="metric"><option value="temperature">Temperature (°C)</option><option value="humidity">Humidity (%)</option><option value="vibration">Vibration (g)</option></select>
+<span class="k">red dots = anomalies</span></div><canvas id="chart"></canvas></div>
+<div class="card"><b>Devices</b><table id="devs"><thead><tr><th>Device</th><th>Readings</th><th>Anomalies</th><th>Avg temp</th><th>Avg humidity</th><th>Avg vibration</th><th>Last seen (UTC)</th></tr></thead><tbody></tbody></table></div>
+<div class="card"><b>Latest alerts</b><table id="alerts"><thead><tr><th>Time (UTC)</th><th>Device</th><th>Temp</th><th>Humidity</th><th>Vibration</th><th>Score</th></tr></thead><tbody></tbody></table></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let data=[];
+const keyEl=$('key');try{keyEl.value=localStorage.getItem('iotkey')||''}catch(e){}
+async function api(path,method='GET'){
+  const r=await fetch(path,{method,headers:{'X-API-Key':keyEl.value}});
+  if(r.status===401)throw new Error('Wrong or missing API key');
+  const j=await r.json();if(!r.ok)throw new Error(j.detail||r.statusText);return j}
+function rows(tb,list,cols){tb.innerHTML='';for(const o of list){const tr=document.createElement('tr');
+  for(const c of cols){const td=document.createElement('td');td.textContent=c(o);tr.appendChild(td)}tb.appendChild(tr)}
+  if(!list.length){tb.innerHTML='<tr><td class="k">No data yet</td></tr>'}}
+function draw(){
+  const cv=$('chart'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+  const g=cv.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,W,H);
+  const m=$('metric').value,pts=data.slice().reverse().slice(-200);if(pts.length<2){return}
+  const vals=pts.map(p=>p[m]),lo=Math.min(...vals),hi=Math.max(...vals),pad=(hi-lo)*.1||1,L=44,B=18;
+  const X=i=>L+i*(W-L-8)/(pts.length-1),Y=v=>H-B-(v-(lo-pad))/((hi+pad)-(lo-pad))*(H-B-8);
+  const css=getComputedStyle(document.body);g.strokeStyle=css.getPropertyValue('--bd');g.fillStyle=css.getPropertyValue('--mu');g.font='11px system-ui';
+  for(let i=0;i<=4;i++){const v=lo-pad+(hi-lo+2*pad)*i/4,y=Y(v);g.beginPath();g.moveTo(L,y);g.lineTo(W-8,y);g.stroke();g.fillText(v.toFixed(1),4,y+3)}
+  g.strokeStyle=css.getPropertyValue('--ac');g.lineWidth=1.5;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(X(i),Y(p[m])):g.moveTo(X(i),Y(p[m])));g.stroke();
+  g.fillStyle=css.getPropertyValue('--bad');pts.forEach((p,i)=>{if(p.is_anomaly){g.beginPath();g.arc(X(i),Y(p[m]),4,0,7);g.fill()}})}
+async function refresh(){
+  if(!keyEl.value)return;
+  try{
+    const [st,rd,al,h]=await Promise.all([api('/stats'),api('/readings?limit=200'),api('/alerts?limit=15'),fetch('/health').then(r=>r.json())]);
+    try{localStorage.setItem('iotkey',keyEl.value)}catch(e){}
+    data=rd;const tot=st.reduce((a,s)=>a+s.readings,0),an=st.reduce((a,s)=>a+(s.anomalies||0),0);
+    $('c1').textContent=tot;$('c2').textContent=an;$('c3').textContent=tot?(100*an/tot).toFixed(1)+'%':'-';$('c4').textContent=st.length;
+    $('model').textContent=h.model_ready?'model: trained':'model: not trained yet';$('model').className='k '+(h.model_ready?'ok':'');
+    rows($('devs').tBodies[0],st,[s=>s.device_id,s=>s.readings,s=>s.anomalies||0,s=>s.avg_temp,s=>s.avg_hum,s=>s.avg_vib,s=>s.last_seen]);
+    rows($('alerts').tBodies[0],al,[a=>a.ts,a=>a.device_id,a=>a.temperature,a=>a.humidity,a=>a.vibration,a=>a.score]);
+    $('msg').textContent=h.model_ready?'':'Model not trained yet: click "Load demo data" or send 50+ readings and click "Train model".';
+    draw()}catch(e){$('msg').textContent=e.message}}
+async function act(path,label){$('msg').textContent=label+'...';try{const r=await api(path,'POST');$('msg').textContent=JSON.stringify(r);setTimeout(refresh,300)}catch(e){$('msg').textContent=e.message}}
+$('seed').onclick=()=>act('/demo/seed','Generating demo data');$('train').onclick=()=>act('/train','Training');
+$('metric').onchange=draw;keyEl.onchange=refresh;addEventListener('resize',draw);refresh();setInterval(refresh,3000);
+</script></body></html>

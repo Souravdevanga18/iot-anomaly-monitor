@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Environment secrets
+.env
+
+# Database and trained models
+data/*.db
+data/*.joblib
+data/*.sqlite
+data/*.sqlite3
+
+# Testing
+.pytest_cache/
+
+# VS Code
+.vscode/

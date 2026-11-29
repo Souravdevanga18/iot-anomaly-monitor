@@ -27,7 +27,7 @@ pip install -r requirements.txt
 export IOT_API_KEY=my-secret-key        # Windows PowerShell: $env:IOT_API_KEY="my-secret-key"
 uvicorn app.main:app --port 8000
 ```
-Open **http://localhost:8000/**, enter the API key, and click **Load demo data**. You get live stat cards, a chart with anomalies in red, a per-device table and the latest alerts (auto-refreshes every 3 s). Interactive API docs are at **http://localhost:8000/docs** (click *Authorize* is not needed; pass the `X-API-Key` header in each request).
+Open **https://iot-anomaly-monitor.onrender.com/**, enter the API key, and click **Load demo data**. You get live stat cards, a chart with anomalies in red, a per-device table and the latest alerts (auto-refreshes every 3 s). Interactive API docs are at **https://iot-anomaly-monitor.onrender.com/docs** (click *Authorize* is not needed; pass the `X-API-Key` header in each request).
 `/demo/seed` is for demos only; remove it before any real deployment.
 
 ## Quick start (Linux / macOS / Windows WSL)
